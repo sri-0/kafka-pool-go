@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+package kafka_bus.v1;
+
+option go_package = "github.com/sri/kafka-pool-go/gen/go/kafka_bus/v1;kafkabusv1";
+
+service KafkaBus {
+  rpc Produce(stream ProduceRequest) returns (stream ProduceResponse);
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+  rpc Drain(DrainRequest) returns (DrainResponse);
+}
+
+message ProduceRequest {
+  string client_id = 1;
+  uint64 client_sequence = 2;
+  AckMode ack_mode = 3;
+  repeated KafkaRecord records = 4;
+}
+
+message ProduceResponse {
+  uint64 client_sequence = 1;
+  ProduceStatus status = 2;
+  uint64 wal_offset = 3;
+  string error_code = 4;
+  string error_message = 5;
+  uint64 wal_start_sequence = 6;
+  uint64 wal_end_sequence = 7;
+  uint32 accepted_record_count = 8;
+  uint64 retry_after_ms = 9;
+}
+
+message KafkaRecord {
+  string topic = 1;
+  bytes key = 2;
+  bytes value = 3;
+  repeated Header headers = 4;
+  optional int32 partition = 5;
+  optional int64 timestamp_ms = 6;
+  string message_id = 7;
+  map<string, string> attributes = 8;
+}
+
+message Header {
+  string key = 1;
+  bytes value = 2;
+}
+
+enum AckMode {
+  ACK_MODE_UNSPECIFIED = 0;
+  ACK_MODE_WAL = 1;
+  ACK_MODE_KAFKA = 2;
+}
+
+enum ProduceStatus {
+  PRODUCE_STATUS_UNSPECIFIED = 0;
+  PRODUCE_STATUS_ACCEPTED = 1;
+  PRODUCE_STATUS_RETRYABLE_ERROR = 2;
+  PRODUCE_STATUS_PERMANENT_ERROR = 3;
+}
+
+message GetStatusRequest {
+  bool include_topics = 1;
+}
+
+message GetStatusResponse {
+  BusState state = 1;
+  uint64 wal_used_bytes = 2;
+  uint64 wal_limit_bytes = 3;
+  uint64 in_memory_queue_bytes = 4;
+  uint64 in_memory_queue_records = 5;
+  uint64 oldest_undelivered_sequence = 6;
+  uint64 newest_sequence = 7;
+  repeated TopicStatus topics = 8;
+  string message = 9;
+}
+
+message TopicStatus {
+  string topic = 1;
+  uint64 queued_records = 2;
+  uint64 queued_bytes = 3;
+  uint64 oldest_undelivered_sequence = 4;
+  uint64 newest_sequence = 5;
+}
+
+enum BusState {
+  BUS_STATE_UNSPECIFIED = 0;
+  BUS_STATE_READY = 1;
+  BUS_STATE_BACKPRESSURE = 2;
+  BUS_STATE_DRAINING = 3;
+  BUS_STATE_UNHEALTHY = 4;
+}
+
+message DrainRequest {
+  DrainMode mode = 1;
+  uint64 timeout_ms = 2;
+  string reason = 3;
+}
+
+message DrainResponse {
+  DrainStatus status = 1;
+  uint64 remaining_records = 2;
+  uint64 remaining_bytes = 3;
+  string message = 4;
+}
+
+enum DrainMode {
+  DRAIN_MODE_UNSPECIFIED = 0;
+  DRAIN_MODE_WAIT_UNTIL_EMPTY = 1;
+  DRAIN_MODE_PAUSE_ADMISSION = 2;
+  DRAIN_MODE_RESUME_ADMISSION = 3;
+}
+
+enum DrainStatus {
+  DRAIN_STATUS_UNSPECIFIED = 0;
+  DRAIN_STATUS_COMPLETE = 1;
+  DRAIN_STATUS_TIMEOUT = 2;
+  DRAIN_STATUS_REJECTED = 3;
+}
